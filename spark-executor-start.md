@@ -27,8 +27,8 @@ if (isYarnCluster) {
       }
     }
 ```
-* 3、Client#main 初始化Client 对象，并调用run()方法，方法内部submitApplication，
-
+* 3、Client#main 初始化Client 对象，并调用run()方法，run方法内部调用submitApplication，初始化yarnClient 对象，用来获取container资源。调用createContainerLaunchContext，启动ContainerLaunchContext，用来启动ApplicationMaster。
+* 4、启动ApplicationMaster，然后注册driver，并启动所有的container。
 
 
 

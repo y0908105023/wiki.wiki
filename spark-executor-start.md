@@ -28,6 +28,55 @@ if (isYarnCluster) {
     }
 ```
 * 3、Client#main 初始化Client 对象，并调用run()方法，run方法内部调用submitApplication，初始化yarnClient 对象，用来获取container资源。调用createContainerLaunchContext，启动ContainerLaunchContext，用来启动ApplicationMaster。
+``` scala
+  def main(argStrings: Array[String]) {
+    // 忽略代码
+    val args = new ClientArguments(argStrings)
+    new Client(args, sparkConf).run()
+  }
+  def run(): Unit = {
+    this.appId = submitApplication()
+    // 忽略代码
+  }
+  def submitApplication(): ApplicationId = {
+    var appId: ApplicationId = null
+    try {
+      launcherBackend.connect()
+      // Setup the credentials before doing anything else,
+      // so we have don't have issues at any point.
+      setupCredentials()
+      yarnClient.init(yarnConf)
+      yarnClient.start()
+
+      logInfo("Requesting a new application from cluster with %d NodeManagers"
+        .format(yarnClient.getYarnClusterMetrics.getNumNodeManagers))
+
+      // Get a new application from our RM
+      val newApp = yarnClient.createApplication()
+      val newAppResponse = newApp.getNewApplicationResponse()
+      appId = newAppResponse.getApplicationId()
+
+      new CallerContext("CLIENT", sparkConf.get(APP_CALLER_CONTEXT),
+        Option(appId.toString)).setCurrentContext()
+
+      // Verify whether the cluster has enough resources for our AM
+      verifyClusterResources(newAppResponse)
+
+      // Set up the appropriate contexts to launch our AM
+      val containerContext = createContainerLaunchContext(newAppResponse)
+      val appContext = createApplicationSubmissionContext(newApp, containerContext)
+
+      // Finally, submit and monitor the application
+      logInfo(s"Submitting application $appId to ResourceManager")
+      yarnClient.submitApplication(appContext)
+      launcherBackend.setAppId(appId.toString)
+      reportLauncherState(SparkAppHandle.State.SUBMITTED)
+
+      appId
+    } catch {
+      // 忽略代码
+  }
+```
 * 4、启动ApplicationMaster，然后注册driver，并启动所有的container。
 
 

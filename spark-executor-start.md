@@ -27,7 +27,7 @@ if (isYarnCluster) {
       }
     }
 ```
-* 3、Client#main 初始化Client 对象，并调用run()方法，run方法内部调用submitApplication，初始化yarnClient 对象，用来获取container资源。调用createContainerLaunchContext，启动ContainerLaunchContext，用来启动ApplicationMaster。
+* 3、Client#main 初始化Client 对象，并调用run()方法，run方法内部调用submitApplication，初始化yarnClient 对象，用来获取container资源。调用createContainerLaunchContext，启动ContainerLaunchContext，用来启动ApplicationMaster。此过程类似于hadoop 提交application过程。
 ``` scala
   def main(argStrings: Array[String]) {
     // 忽略代码
@@ -77,7 +77,58 @@ if (isYarnCluster) {
       // 忽略代码
   }
 ```
-* 4、启动ApplicationMaster，然后注册driver，并启动所有的container。
+* 4、启动ApplicationMaster，然后注册driver，并启动指定数量的container作为executor，并启动所有的container。
+``` scala
+  // YarnAllocator#runAllocatedContainers
+  private def runAllocatedContainers(containersToUse: ArrayBuffer[Container]): Unit = {
+    for (container <- containersToUse) {
+
+      if (numExecutorsRunning.get < targetNumExecutors) {
+        numExecutorsStarting.incrementAndGet()
+        if (launchContainers) {
+          launcherPool.execute(new Runnable {
+            override def run(): Unit = {
+              try {
+                new ExecutorRunnable(
+                  Some(container),
+                  conf,
+                  sparkConf,
+                  driverUrl,
+                  executorId,
+                  executorHostname,
+                  executorMemory,
+                  executorCores,
+                  appAttemptId.getApplicationId.toString,
+                  securityMgr,
+                  localResources
+                ).run()
+                updateInternalState()
+              } catch {
+               
+              }
+            }
+          })
+        } else {
+          // For test only
+          updateInternalState()
+        }
+      } else {
+        logInfo(("Skip launching executorRunnable as runnning Excecutors count: %d " +
+          "reached target Executors count: %d.").format(
+          numExecutorsRunning.get, targetNumExecutors))
+      }
+    }
+  }
+
+  //ExecutorRunnable#run
+  def run(): Unit = {
+    logDebug("Starting Executor Container")
+    nmClient = NMClient.createNMClient()
+    nmClient.init(conf)
+    nmClient.start()
+    startContainer()
+  }
+```
 
 
 

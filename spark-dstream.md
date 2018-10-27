@@ -1,3 +1,7 @@
+```
+本文基于spark 2.2.1：
+```
+## RDD 与 DStream
 #### RDD 
 RDD（Resilient Distributed Dataset）：弹性分布式数据集
 
@@ -37,5 +41,8 @@ Discretized Stream or DStream 是 Spark Streaming 提供的基本抽象.DStre
 |saveAsObjectFiles(prefix, [suffix])|Save this DStream's contents as SequenceFiles of serialized Java objects. The file name at each batch interval is generated based on prefix and suffix: "prefix-TIME_IN_MS[.suffix]". |
 |foreachRDD(func)|The most generic output operator that applies a function, func, to each RDD generated from the stream. This function should push the data in each RDD to an external system, such as saving the RDD to files, or writing it over the network to a database. Note that the function func is executed in the driver process running the streaming application, and will usually have RDD actions in it that will force the computation of the streaming RDDs.|
 
+## DStream与 DStreamGraph
+DStream类似于RDD，可以认为是一堆数据集。通过对数据集做transformation，转换为其他的DStream，如下图：
+![](https://github.com/lw-lin/CoolplaySpark/blob/master/Spark%20Streaming%20%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90%E7%B3%BB%E5%88%97/1.imgs/010.png)
 
-
+这个整个的DStream 构成了一个DAG 图，被统称为DStreamGraph

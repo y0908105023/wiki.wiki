@@ -21,7 +21,21 @@ Discretized Stream or DStream 是 Spark Streaming 提供的基本抽象.DStre
 
 类似于RDD，DStream也可以分为transformation和action 操作。
 
-| 一个普通标题 | 一个普通标题 | 一个普通标题 |
-| 短文本 | 中等文本 | 稍微长一点的文本 |
-| 稍微长一点的文本 | 短文本 | 中等文本 |
+| Transformation | Meaning | return DStream |
+|-|-|-|
+| map(func) | 返回一个新的分布式数据集，将数据源的每一个元素传递给函数 func映射组成。 | MappedDStream |
+| filter(func) | 返回一个新的数据集，从数据源中选中一些元素通过函数 func 返回 true。 | FilteredDStream |
+| flatMap(func) | 类似于 map，但是每个输入项能被映射成多个输出项(所以 func 必须返回一个 Seq，而不是单个 item)。| FlatMappedDStream|
+|mapPartitions(func) |类似于 map，但是分别运行在 RDD 的每个分区上，所以 func 的类型必须是 Iterator<T> => Iterator<U> 当运行在类型为 T 的 RDD 上。 | MapPartitionedDStream|
+| reduceByKey(func, [numTasks])| 当在一个由(K,V)对组成的DStream上调用这个算子，返回一个新的由(K,V)对组成的DStream，每一个key的值均由给定的reduce函数聚集起来。注意：在默认情况下，这个算子利用了Spark默认的并发任务数去分组。你可以用numTasks参数设置不同的任务数| ShuffledDStream|
+|transform(func) | 通过对源DStream的每个RDD应用RDD-to-RDD函数，创建一个新的DStream。这个可以在DStream中的任何RDD操作中使用| TransformedDStream|
+
+|Action|Meaning|
+|-|-|
+|print()|Prints the first ten elements of every batch of data in a DStream on the driver node running the streaming application.|
+|saveAsTextFiles(prefix, [suffix])|Save this DStream's contents as text files. The file name at each batch interval is generated based on prefix and suffix: "prefix-TIME_IN_MS[.suffix]".|
+|saveAsObjectFiles(prefix, [suffix])|Save this DStream's contents as SequenceFiles of serialized Java objects. The file name at each batch interval is generated based on prefix and suffix: "prefix-TIME_IN_MS[.suffix]". |
+|foreachRDD(func)|The most generic output operator that applies a function, func, to each RDD generated from the stream. This function should push the data in each RDD to an external system, such as saving the RDD to files, or writing it over the network to a database. Note that the function func is executed in the driver process running the streaming application, and will usually have RDD actions in it that will force the computation of the streaming RDDs.|
+
+
 

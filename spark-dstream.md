@@ -1,4 +1,4 @@
-#### RDD 的关系
+#### RDD 
 RDD（Resilient Distributed Dataset）：弹性分布式数据集
 
 对RDD的操作分为transformation和action两类，真正的作业提交运行发生在action之后，调用action之后会将对原始输入数据的所有transformation操作封装成作业并向集群提交运行。这个过程大致可以如下描述：
@@ -11,6 +11,13 @@ RDD 依赖关系：Spark中RDD的粗粒度操作，每一次transformation都会
 * 窄依赖，父RDD的分区最多只会被子RDD的一个分区使用
 * 宽依赖，父RDD的一个分区会被子RDD的多个分区使用
 
+#### DStream
+Discretized Stream or DStream 是 Spark Streaming 提供的基本抽象.DStream 是在RDD的基础上，做了一层封装。通过源码可以看一下它的结构。
+
+  `@transient private[streaming] var generatedRDDs = new HashMap[Time, RDD[T]]()
+
+  def compute(validTime: Time): Option[RDD[T]]`
 
 
-`sdf `
+
+

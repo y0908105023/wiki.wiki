@@ -45,4 +45,41 @@ Discretized Stream or DStream 是 Spark Streaming 提供的基本抽象.DStre
 DStream类似于RDD，可以认为是一堆数据集。通过对数据集做transformation，转换为其他的DStream，如下图：
 ![](https://github.com/lw-lin/CoolplaySpark/blob/master/Spark%20Streaming%20%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90%E7%B3%BB%E5%88%97/1.imgs/010.png)
 
-这个整个的DStream 构成了一个DAG 图，被统称为DStreamGraph
+    DStream      的全限定名是：org.apache.spark.streaming.dstream.DStream
+    DStreamGraph 的全限定名是：org.apache.spark.streaming.DStreamGraph
+
+这个整个的DStream 构成了一个DAG 图，被统称为DStreamGraph。DStreamGraph 主要是管理DStream，生成job。
+
+DStream 是懒加载的，类似于RDD。action最终触发生成DStream，源码如下（以foreachRDD为例子）：
+
+``` scala
+  // 1、register() 注册
+  private def foreachRDD(
+      foreachFunc: (RDD[T], Time) => Unit,
+      displayInnerRDDOps: Boolean): Unit = {
+    new ForEachDStream(this,
+      context.sparkContext.clean(foreachFunc, false), displayInnerRDDOps).register()
+  }
+
+  // 2、注册到outputStream
+  private[streaming] def register(): DStream[T] = {
+    ssc.graph.addOutputStream(this)
+    this
+  }
+
+  // 3、根据outputStream 生成job
+  def generateJobs(time: Time): Seq[Job] = {
+    logDebug("Generating jobs for time " + time)
+    val jobs = this.synchronized {
+      outputStreams.flatMap { outputStream =>
+        val jobOption = outputStream.generateJob(time)
+        jobOption.foreach(_.setCallSite(outputStream.creationSite))
+        jobOption
+      }
+    }
+    logDebug("Generated " + jobs.length + " jobs for time " + time)
+    jobs
+  }
+```
+
+

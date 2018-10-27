@@ -14,10 +14,14 @@ RDD 依赖关系：Spark中RDD的粗粒度操作，每一次transformation都会
 #### DStream
 Discretized Stream or DStream 是 Spark Streaming 提供的基本抽象.DStream 是在RDD的基础上，做了一层封装。通过源码可以看一下它的结构。
 
-  `@transient private[streaming] var generatedRDDs = new HashMap[Time, RDD[T]]()
+    @transient private[streaming] var generatedRDDs = new HashMap[Time, RDD[T]]()
+    def compute(validTime: Time): Option[RDD[T]]
 
-  def compute(validTime: Time): Option[RDD[T]]`
+可以看出来一个DStream 里边有多个RDD，但是每个Batch只生成一个RDD--[Time, RDD[T]]
 
+类似于RDD，DStream也可以分为transformation和action 操作。
 
-
+| 一个普通标题 | 一个普通标题 | 一个普通标题 |
+| 短文本 | 中等文本 | 稍微长一点的文本 |
+| 稍微长一点的文本 | 短文本 | 中等文本 |
 

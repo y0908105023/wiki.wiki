@@ -4,5 +4,30 @@
    所有的组件都通过DAGScheduler 投递DAGSchedulerEvent 来使用DAGScheduler。DAGScheduler 内部的DAGSchedulerEventProcessLoop 将处理这些DAGScheduler-Event，并调用DAGScheduler 的不同方法。JobListener 用于对作业中每个Task 执行成功或失败进行监听，JobWaiter 实现了JobListener 并最终确定作业的成功与失败。
 
 #### DAGScheduler 与 Job 的提交
-
+   用户提交的任务，DStream 会根据时间生成一系列的RDD， 然后才交给DAGScheduler 处理。DAGScheduler 的runJob 方法是调用入口。源码如下图：
+``` scala
+  def runJob[T, U](
+      rdd: RDD[T],
+      func: (TaskContext, Iterator[T]) => U,
+      partitions: Seq[Int],
+      callSite: CallSite,
+      resultHandler: (Int, U) => Unit,
+      properties: Properties): Unit = {
+    val start = System.nanoTime
+    val waiter = submitJob(rdd, func, partitions, callSite, resultHandler, properties)
+    ThreadUtils.awaitReady(waiter.completionFuture, Duration.Inf)
+    waiter.completionFuture.value.get match {
+      case scala.util.Success(_) =>
+        logInfo("Job %d finished: %s, took %f s".format
+          (waiter.jobId, callSite.shortForm, (System.nanoTime - start) / 1e9))
+      case scala.util.Failure(exception) =>
+        logInfo("Job %d failed: %s, took %f s".format
+          (waiter.jobId, callSite.shortForm, (System.nanoTime - start) / 1e9))
+        // SPARK-8644: Include user stack trace in exceptions coming from DAGScheduler.
+        val callerStackTrace = Thread.currentThread().getStackTrace.tail
+        exception.setStackTrace(exception.getStackTrace ++ callerStackTrace)
+        throw exception
+    }
+  }
+```
 

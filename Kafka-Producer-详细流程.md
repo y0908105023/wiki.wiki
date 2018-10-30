@@ -41,7 +41,7 @@ object MyProducer {
 3. 调用producer 的flush，然后close
 
 #### KafkaProducer 发送流程
-用户调用send() 方法后，先看源码：
+用户调用send() 方法后,接着会调用doSend()方法，源码如下：
 ``` java
     @Override
     public Future<RecordMetadata> send(ProducerRecord<K, V> record) {
@@ -136,3 +136,11 @@ object MyProducer {
         }
     }
 ```
+doSend 方法，分为了5个步骤：
+* 确认topic 的源数据信息（metadata）是可用的
+* 序列化record 的key 和 value
+* 获取这条记录的partition
+* 向RecordAccumulator.RecordAppendResult 中追加这条记录
+* 如果当前RecordAccumulator.RecordAppendResult 中的batch满了或者有了一个新的batch，唤醒sender 线程
+
+#### Sender 介绍

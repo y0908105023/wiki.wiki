@@ -3,6 +3,7 @@
 ```
 
 #### KafkaProducer 例子
+首先以一个生产者例子开始:
 ``` scala
 object MyProducer {
 
@@ -34,6 +35,104 @@ object MyProducer {
   }
 }
 ```
-用户在向Kafka 发送数据的时候，只需要两个简单步骤
+用户在向Kafka 发送数据的时候，只需要三个简单步骤
 1. 初始化KafkaProducer 实例
 2. 调用 .send() 接口发送数据
+3. 调用producer 的flush，然后close
+
+#### KafkaProducer 发送流程
+用户调用send() 方法后，先看源码：
+``` java
+    @Override
+    public Future<RecordMetadata> send(ProducerRecord<K, V> record) {
+        // 异步向一个 topic 发送数据
+        return send(record, null);
+    }
+    @Override
+    public Future<RecordMetadata> send(ProducerRecord<K, V> record, Callback callback) {
+        // 向 topic 异步地发送数据，当发送确认后唤起回调函数
+        // intercept the record, which can be potentially modified; this method does not throw exceptions
+        ProducerRecord<K, V> interceptedRecord = this.interceptors == null ? record : this.interceptors.onSend(record);
+        return doSend(interceptedRecord, callback);
+    }
+    /**
+     * Implementation of asynchronously send a record to a topic.
+     */
+    private Future<RecordMetadata> doSend(ProducerRecord<K, V> record, Callback callback) {
+        TopicPartition tp = null;
+        try {
+            // first make sure the metadata for the topic is available
+            // 1.确认数据要发送到的 topic 的 metadata 是可用的
+            ClusterAndWaitTime clusterAndWaitTime = waitOnMetadata(record.topic(), record.partition(), maxBlockTimeMs);
+            long remainingWaitMs = Math.max(0, maxBlockTimeMs - clusterAndWaitTime.waitedOnMetadataMs);
+            Cluster cluster = clusterAndWaitTime.cluster;
+            // 2.序列化 record 的 key 和 value
+            byte[] serializedKey;
+            try {
+                serializedKey = keySerializer.serialize(record.topic(), record.key());
+            } catch (ClassCastException cce) {
+                throw new SerializationException("Can't convert key of class " + record.key().getClass().getName() +
+                        " to class " + producerConfig.getClass(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG).getName() +
+                        " specified in key.serializer");
+            }
+            byte[] serializedValue;
+            try {
+                serializedValue = valueSerializer.serialize(record.topic(), record.value());
+            } catch (ClassCastException cce) {
+                throw new SerializationException("Can't convert value of class " + record.value().getClass().getName() +
+                        " to class " + producerConfig.getClass(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG).getName() +
+                        " specified in value.serializer");
+            }
+
+            // 3. 获取该 record 的 partition 的值（可以指定,也可以根据算法计算）
+            int partition = partition(record, serializedKey, serializedValue, cluster);
+            int serializedSize = Records.LOG_OVERHEAD + Record.recordSize(serializedKey, serializedValue);
+            ensureValidRecordSize(serializedSize);
+            tp = new TopicPartition(record.topic(), partition);
+            long timestamp = record.timestamp() == null ? time.milliseconds() : record.timestamp();
+            log.trace("Sending record {} with callback {} to topic {} partition {}", record, callback, record.topic(), partition);
+            // producer callback will make sure to call both 'callback' and interceptor callback
+            Callback interceptCallback = this.interceptors == null ? callback : new InterceptorCallback<>(callback, this.interceptors, tp);
+            // 4. 向 accumulator 中追加数据
+            RecordAccumulator.RecordAppendResult result = accumulator.append(tp, timestamp, serializedKey, serializedValue, interceptCallback, remainingWaitMs);
+            // 5. 如果 batch 已经满了,唤醒 sender 线程发送数据
+            if (result.batchIsFull || result.newBatchCreated) {
+                log.trace("Waking up the sender since topic {} partition {} is either full or getting a new batch", record.topic(), partition);
+                this.sender.wakeup();
+            }
+            return result.future;
+            // handling exceptions and record the errors;
+            // for API exceptions return them in the future,
+            // for other exceptions throw directly
+        } catch (ApiException e) {
+            log.debug("Exception occurred during message send:", e);
+            if (callback != null)
+                callback.onCompletion(null, e);
+            this.errors.record();
+            if (this.interceptors != null)
+                this.interceptors.onSendError(record, tp, e);
+            return new FutureFailure(e);
+        } catch (InterruptedException e) {
+            this.errors.record();
+            if (this.interceptors != null)
+                this.interceptors.onSendError(record, tp, e);
+            throw new InterruptException(e);
+        } catch (BufferExhaustedException e) {
+            this.errors.record();
+            this.metrics.sensor("buffer-exhausted-records").record();
+            if (this.interceptors != null)
+                this.interceptors.onSendError(record, tp, e);
+            throw e;
+        } catch (KafkaException e) {
+            this.errors.record();
+            if (this.interceptors != null)
+                this.interceptors.onSendError(record, tp, e);
+            throw e;
+        } catch (Exception e) {
+            // we notify interceptor about all exceptions, since onSend is called before anything else in this method
+            if (this.interceptors != null)
+                this.interceptors.onSendError(record, tp, e);
+            throw e;
+        }
+    }
+```

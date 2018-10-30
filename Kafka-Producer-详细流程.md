@@ -105,35 +105,8 @@ object MyProducer {
             // for API exceptions return them in the future,
             // for other exceptions throw directly
         } catch (ApiException e) {
-            log.debug("Exception occurred during message send:", e);
-            if (callback != null)
-                callback.onCompletion(null, e);
-            this.errors.record();
-            if (this.interceptors != null)
-                this.interceptors.onSendError(record, tp, e);
-            return new FutureFailure(e);
-        } catch (InterruptedException e) {
-            this.errors.record();
-            if (this.interceptors != null)
-                this.interceptors.onSendError(record, tp, e);
-            throw new InterruptException(e);
-        } catch (BufferExhaustedException e) {
-            this.errors.record();
-            this.metrics.sensor("buffer-exhausted-records").record();
-            if (this.interceptors != null)
-                this.interceptors.onSendError(record, tp, e);
-            throw e;
-        } catch (KafkaException e) {
-            this.errors.record();
-            if (this.interceptors != null)
-                this.interceptors.onSendError(record, tp, e);
-            throw e;
-        } catch (Exception e) {
-            // we notify interceptor about all exceptions, since onSend is called before anything else in this method
-            if (this.interceptors != null)
-                this.interceptors.onSendError(record, tp, e);
-            throw e;
-        }
+            // 忽略这些异常处理代码
+        } 
     }
 ```
 doSend 方法，分为了5个步骤：
@@ -144,3 +117,27 @@ doSend 方法，分为了5个步骤：
 * 如果当前RecordAccumulator.RecordAppendResult 中的batch满了或者有了一个新的batch，唤醒sender 线程
 
 #### Sender 介绍
+###### Sender 初始化
+``` java 
+    private KafkaProducer(ProducerConfig config, Serializer<K> keySerializer, Serializer<V> valueSerializer) {
+        try {
+            // 忽略上面代码
+            this.sender = new Sender(client,
+                    this.metadata,
+                    this.accumulator,
+                    config.getInt(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION) == 1,
+                    config.getInt(ProducerConfig.MAX_REQUEST_SIZE_CONFIG),
+                    (short) parseAcks(config.getString(ProducerConfig.ACKS_CONFIG)),
+                    config.getInt(ProducerConfig.RETRIES_CONFIG),
+                    this.metrics,
+                    Time.SYSTEM,
+                    this.requestTimeoutMs);
+            String ioThreadName = "kafka-producer-network-thread" + (clientId.length() > 0 ? " | " + clientId : "");
+            this.ioThread = new KafkaThread(ioThreadName, this.sender, true);
+            this.ioThread.start();
+
+            // 忽略下面代码
+        } catch (Throwable t) {
+        }
+    }
+```

@@ -215,3 +215,57 @@ sender 线程启动后，会调用run() 方法，开始真正的写操作，如�
         this.client.poll(pollTimeout, now);
     }
 ```
+Sender.run()的大概流程总共有以下五步：
+* 1、accumulator.ready()：遍历所有的 tp（topic-partition），如果其对应的 RecordBatch 可以发送（大小达到batch.size大小或时间达到linger.ms），就将其对应的 leader 选出来，最后会返回一个可以发送 Produce request 的Set<Node>（实际返回的是ReadyCheckResult实例，不过Set<Node>是最主要的成员变量）
+* 2、如果发现有 tp 没有 leader，那么这里就调用requestUpdate()方法更新 metadata，实际上还是在第一步对 tp 的遍历中，遇到没有 leader 的 tp 就将其加入到一个叫做unknownLeaderTopics的 set 中，然后会请求这个 tp 的 meta
+* 3、accumulator.drain()：遍历每个 leader （第一步中选出）上的所有 tp，如果该 tp 对应的 RecordBatch 不在 backoff 期间（没有重试过，或者重试了但是间隔已经达到了 retryBackoffMs ），并且加上这个 RecordBatch 其大小不超过 maxSize（一个 request 的最大限制，默认为 1MB），那么就把这个 RecordBatch 添加 list 中，最终返回的类型为Map<Integer, List<RecordBatch>>，key 为 leader.id，value 为要发送的 RecordBatch 的列表
+* 4、sendProduceRequests()：发送 Produce 请求，从图中，可以看出，这个方法会调用NetworkClient.send()来发送 clientRequest
+* 5、关于 socket 的 IO 操作都是在这个方法进行的，它还是调用 Selector 进行的相应操作
+
+###### NetworkClient.poll()
+这个方法也是一个非常重要的方法，其作用简单来说有三点：
+* 如果需要更新 Metadata，那么就发送 Metadata 请求；
+* 调用 Selector 进行相应的 IO 操作；
+* 处理 Server 端的 response 及一些其他的操作。
+
+具体源码如下：
+``` java
+    @Override
+    public List<ClientResponse> poll(long timeout, long now) {
+        // note: Step1 判断是否需要更新 meta,如果需要就更新（请求更新 metadata 的地方）
+        long metadataTimeout = metadataUpdater.maybeUpdate(now);
+        try {
+            // note: Step2 调用 Selector.poll() 进行 socket 相关的 IO 操作
+            this.selector.poll(Utils.min(timeout, metadataTimeout, requestTimeoutMs));
+        } catch (IOException e) {
+            log.error("Unexpected error during I/O", e);
+        }
+
+        // process completed actions
+        // note: Step3 处理完成后的操作
+        long updatedNow = this.time.milliseconds();
+        List<ClientResponse> responses = new ArrayList<>();
+        handleAbortedSends(responses);
+        // note: 处理已经完成的 send（不需要 response 的 request,如 send）
+        handleCompletedSends(responses, updatedNow);
+        // note: 处理从 server 端接收到 Receive（如 Metadata 请求）
+        handleCompletedReceives(responses, updatedNow);
+        // note: 处理连接失败那些连接,重新请求 meta
+        handleDisconnections(responses, updatedNow);
+        // note: 处理新建立的那些连接（还不能发送请求,比如:还未认证）
+        handleConnections();
+        handleInitiateApiVersionRequests(updatedNow);
+        handleTimedOutRequests(responses, updatedNow);
+
+        // invoke callbacks
+        for (ClientResponse response : responses) {
+            try {
+                response.onComplete();
+            } catch (Exception e) {
+                log.error("Uncaught error in request completion:", e);
+            }
+        }
+
+        return responses;
+    }
+```

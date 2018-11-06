@@ -82,3 +82,20 @@
 * 1、从上面看出，首先判断是否启用checkpoint(shouldCheckpoint),以及当前批次时间减去开始时间是否是checkpointDuration的整数倍((time - graph.zeroTime).isMultipleOf(ssc.checkpointDuration))，如果都满足，才会接着向下执行
 * 2、先更新checkpointData --- ssc.graph.updateCheckpointData(time)
 * 3、把checkpoint对象写入到文件中  --- checkpointWriter.write(new Checkpoint(ssc, time), clearCheckpointDataLater)
+
+#### Checkpoint 对象
+``` scala
+private[streaming]
+class Checkpoint(ssc: StreamingContext, val checkpointTime: Time)
+  extends Logging with Serializable {
+  val master = ssc.sc.master
+  val framework = ssc.sc.appName
+  val jars = ssc.sc.jars
+  val graph = ssc.graph
+  val checkpointDir = ssc.checkpointDir
+  val checkpointDuration = ssc.checkpointDuration
+  val pendingTimes = ssc.scheduler.getPendingTimes().toArray
+  val sparkConfPairs = ssc.conf.getAll
+}
+```
+可以看出，Checkpoint对象里边有恢复driver需要的所有东西

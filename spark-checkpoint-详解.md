@@ -65,4 +65,20 @@
   context.start()
   context.awaitTermination()
 ```
-#### 源码流程
+#### 写入checkpoint源码流程
+源码如下：
+``` scala
+  private def doCheckpoint(time: Time, clearCheckpointDataLater: Boolean) {
+    if (shouldCheckpoint && (time - graph.zeroTime).isMultipleOf(ssc.checkpointDuration)) {
+      logInfo("Checkpointing graph for time " + time)
+      ssc.graph.updateCheckpointData(time)
+      checkpointWriter.write(new Checkpoint(ssc, time), clearCheckpointDataLater)
+    } else if (clearCheckpointDataLater) {
+      markBatchFullyProcessed(time)
+    }
+  }
+```
+主要分为以下三个步骤：
+* 1、从上面看出，首先判断是否启用checkpoint(shouldCheckpoint),以及当前批次时间减去开始时间是否是checkpointDuration的整数倍((time - graph.zeroTime).isMultipleOf(ssc.checkpointDuration))，如果都满足，才会接着向下执行
+* 2、先更新checkpointData --- ssc.graph.updateCheckpointData(time)
+* 3、把checkpoint对象写入到文件中  --- checkpointWriter.write(new Checkpoint(ssc, time), clearCheckpointDataLater)

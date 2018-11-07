@@ -1,1 +1,73 @@
-水电费
+```
+    本文基于Spark 2.2.1
+```
+首先讲解Stage的一些特点：
+* DAGScheduler将每个Job分解成具有前后依赖关系的多个stage
+* DAGScheduler根据ShuffleDependency划分stage
+* stage分为ShuffleMapStage和ResultStage；一个Job中包含一个ResultStage及多个ShuffleMapStage
+* 一个stage包含多个tasks，task的个数即该stage的finalRDD的partition数
+* 一个stage中的task完全相同，ShuffleMapStage包含的都是ShuffleMapTask；ResultStage包含的都是ResultTask
+
+#### DAGScheduler 处理Job提交
+从上篇文章的DAGScheduler 处理Job提交说起，Job提交之后，会首先创建ResultStage(createResultStage),代码如下：
+``` scala
+  private def createResultStage(
+      rdd: RDD[_],
+      func: (TaskContext, Iterator[_]) => _,
+      partitions: Array[Int],
+      jobId: Int,
+      callSite: CallSite): ResultStage = {
+    val parents = getOrCreateParentStages(rdd, jobId)
+    val id = nextStageId.getAndIncrement()
+    val stage = new ResultStage(id, rdd, func, partitions, parents, jobId, callSite)
+    stageIdToStage(id) = stage
+    updateJobIdStageIdMaps(jobId, stage)
+    stage
+  }
+```
+上面的createResultStage会创建一个ResultStage，同事给这个Stage 找到parents，也就是依赖的Stage(方法getOrCreateParentStages)，对应的源码如下：
+``` scala
+  private def getOrCreateParentStages(rdd: RDD[_], firstJobId: Int): List[Stage] = {
+    getShuffleDependencies(rdd).map { shuffleDep =>
+      getOrCreateShuffleMapStage(shuffleDep, firstJobId)
+    }.toList
+  }
+```
+这个具体方法就是shuffleDependencies，这个方法实现了广度遍历的过程。而且它只返回rdd的直属父shuffle依赖，祖先shuffle依赖不返回，如下所示：
+```
+E <------ A <------ B <------- C
+                                |
+                     D <--------|
+假设上面都是shuffle依赖，getShuffleDependedency(C)只返回B，D
+```
+然后把上面返回的B、D分别遍历，然后创建对应的Stage，即方法getOrCreateShuffleMapStage，源码如下：
+``` scala
+  private def getOrCreateShuffleMapStage(
+      shuffleDep: ShuffleDependency[_, _, _],
+      firstJobId: Int): ShuffleMapStage = {
+    shuffleIdToMapStage.get(shuffleDep.shuffleId) match {
+      case Some(stage) =>
+        stage
+
+      case None =>
+        // Create stages for all missing ancestor shuffle dependencies.
+        getMissingAncestorShuffleDependencies(shuffleDep.rdd).foreach { dep =>
+          // Even though getMissingAncestorShuffleDependencies only returns shuffle dependencies
+          // that were not already in shuffleIdToMapStage, it's possible that by the time we
+          // get to a particular dependency in the foreach loop, it's been added to
+          // shuffleIdToMapStage by the stage creation process for an earlier dependency. See
+          // SPARK-13902 for more information.
+          if (!shuffleIdToMapStage.contains(dep.shuffleId)) {
+            createShuffleMapStage(dep, firstJobId)
+          }
+        }
+        // Finally, create a stage for the given shuffle dependency.
+        createShuffleMapStage(shuffleDep, firstJobId)
+    }
+  }
+```
+假设先对B创建stage，上面方法的具体流程如下：
+* 参数shuffleDep，即C到B的依赖,shuffleDep.rdd即为B
+* getMissingAncestorShuffleDependencies(B)，此时会返回B所有的祖先shuffle 依赖，也就是 B对A的依赖，和A对E的依赖
+* 下面4中代码中，每个ShuffleMapStage创建后都会映射到shuffle id上，假设新建的ShuffleMapStage作用于B，那么他映射的shuffleid就是B<-C之间的shuffle的id。因此方法里可以根据shuffleId到shuffleIdToMapStage检索，避免重复创建，
+* 对于不存在的ShuffleMapStage， 调用createShuffleMapStage创建stage。

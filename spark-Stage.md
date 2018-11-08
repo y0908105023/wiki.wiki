@@ -1,5 +1,5 @@
 ```
-    本文基于Spark 2.2.1
+    本文基于Spark 2.2.1，主要讲解Stage 的划分以及提交
 ```
 首先讲解Stage的一些特点：
 * DAGScheduler将每个Job分解成具有前后依赖关系的多个stage

@@ -35,12 +35,13 @@
 ```
 这个具体方法就是shuffleDependencies，这个方法实现了广度遍历的过程。而且它只返回rdd的直属父shuffle依赖，祖先shuffle依赖不返回，如下所示：
 ```
-E <------ A <------ B <------- C
-                                |
-                     D <--------|
-假设上面都是shuffle依赖，getShuffleDependedency(C)只返回B，D
+E <------ A <------ B <------- |
+                               | <------ C <------ F <------|
+                    D <--------|                            | <------ H
+                                                   G <------|
+假设上面都是shuffle依赖，getShuffleDependedency(H)只返回F，G
 ```
-然后把上面返回的B、D分别遍历，然后创建对应的Stage，即方法getOrCreateShuffleMapStage，源码如下：
+然后把上面返回的F，G分别遍历，然后创建对应的Stage，即方法getOrCreateShuffleMapStage，源码如下：
 ``` scala
   private def getOrCreateShuffleMapStage(
       shuffleDep: ShuffleDependency[_, _, _],
@@ -67,9 +68,9 @@ E <------ A <------ B <------- C
   }
 ```
 假设先对B创建stage，上面方法的具体流程如下：
-* 参数shuffleDep，即C到B的依赖,shuffleDep.rdd即为B
-* getMissingAncestorShuffleDependencies(B)，此时会返回B所有的祖先shuffle 依赖，也就是 B对A的依赖，和A对E的依赖
-* 下面4中代码中，每个ShuffleMapStage创建后都会映射到shuffle id上，假设新建的ShuffleMapStage作用于B，那么他映射的shuffleid就是B<-C之间的shuffle的id。因此方法里可以根据shuffleId到shuffleIdToMapStage检索，避免重复创建，
+* 参数shuffleDep，即H到F、G的依赖,shuffleDep.rdd分别为F、G，此处以F为例
+* getMissingAncestorShuffleDependencies(F)，此时会返回B所有的祖先shuffle 依赖(注意是shuffle依赖，窄依赖不算)，也就是说最终返回B、D
+* 每个ShuffleMapStage创建后都会映射到shuffle id上，假设新建的ShuffleMapStage作用于B，那么他映射的shuffleid就是B<-C之间的shuffle的id。因此方法里可以根据shuffleId到shuffleIdToMapStage检索，避免重复创建，
 * 对于不存在的ShuffleMapStage， 调用createShuffleMapStage创建stage。
 下面看看createShuffleMapStage的过程
 ``` scala
@@ -105,4 +106,3 @@ E <------ A <------ B <------- C
     stage
   }
 ```
-对于B而言，就是先创建A

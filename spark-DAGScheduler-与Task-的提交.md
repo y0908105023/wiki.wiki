@@ -172,3 +172,5 @@ submitMissingTasks 就是提交未执行Task的意思。具体方法如下：
 * 6、如果当前Stage 是ShuffleMapStage，那么对Stage的rdd和ShuffleDependency 进行序列化；如果当前Stage 是ResultStage ，那么对Stage的rdd 和对RDD 的分区进行计算的函数func 进行序列化
 * 7、调用SparkContext的broadcast方法广播上一步生成的序列化对象
 * 8、 如果当前Stage 是ShuffleMapStage，则为ShuffleMapStage 的每一个分区创建一个ShuffleMapTask。如果当前Stage 是ResultStage，则为ResultStage的每一个分区创建一个ResultTask
+* 9、上一步创建了至少一个Task，那么将此Task 处理的分区添加到Stage的pendingPartitions中，然后为这批Task创建TaskSet集合，并调用TaskScheduler的submitTasks 方法提交此TaskSet
+* 10、如果上一步没有创建任何Task，则当前Stage 没有Task需要提交执行，因此调用DAGScheduler的markStageAsFinished 方法，将当前Stage 标记为完成。然后调用submitWaitingChildStages 方法，提交当前Stage的子Stage

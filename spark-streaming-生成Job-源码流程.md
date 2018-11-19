@@ -136,6 +136,7 @@ JobScheduler的start() 方法做了一下几件事
     timer.start(startTime.milliseconds)
     logInfo("Started JobGenerator at " + startTime)
   }
+  
 ```
 上面代码做了下面几个操作
 * 1、初始化checkpointWriter
@@ -143,4 +144,36 @@ JobScheduler的start() 方法做了一下几件事
 * 3、根据是否有checkpoint，判断是从checkpoint启动，还是第一次启动，如果有，见步骤4，如果没有，见步骤5
 * 4、
 * 5、启动DStreamGraph
-* 6、启动RecurringTimer，根据启动的batch间隔，每固定间隔调用jobScheduler.generateJobs(time)方法
+* 6、启动RecurringTimer，根据启动的batch间隔，固定间隔调用JobGenerator 的generateJobs(time)方法，这个timer固定间隔生成Job的的源码如下
+``` scala
+  private val timer = new RecurringTimer(clock, ssc.graph.batchDuration.milliseconds,
+    longTime => eventLoop.post(GenerateJobs(new Time(longTime))), "JobGenerator")
+  private def processEvent(event: JobGeneratorEvent) {
+    logDebug("Got event " + event)
+    event match {
+      case GenerateJobs(time) => generateJobs(time)
+      case ClearMetadata(time) => clearMetadata(time)
+      case DoCheckpoint(time, clearCheckpointDataLater) =>
+        doCheckpoint(time, clearCheckpointDataLater)
+      case ClearCheckpointData(time) => clearCheckpointData(time)
+    }
+  }
+private def generateJobs(time: Time) {
+    // Checkpoint all RDDs marked for checkpointing to ensure their lineages are
+    // truncated periodically. Otherwise, we may run into stack overflows (SPARK-6847).
+    ssc.sparkContext.setLocalProperty(RDD.CHECKPOINT_ALL_MARKED_ANCESTORS, "true")
+    Try {
+      jobScheduler.receiverTracker.allocateBlocksToBatch(time) // allocate received blocks to batch
+      graph.generateJobs(time) // generate jobs using allocated block
+    } match {
+      case Success(jobs) =>
+        val streamIdToInputInfos = jobScheduler.inputInfoTracker.getInfo(time)
+        jobScheduler.submitJobSet(JobSet(time, jobs, streamIdToInputInfos))
+      case Failure(e) =>
+        jobScheduler.reportError("Error generating jobs for time " + time, e)
+        PythonDStream.stopStreamingContextIfPythonProcessIsDead(e)
+    }
+    eventLoop.post(DoCheckpoint(time, clearCheckpointDataLater = false))
+  }
+```
+源码的意思就是说，如果成功的生成了Seq[Job]，那么就用jobScheduler.submitJobSet 提交这个Job。

@@ -141,8 +141,8 @@ JobScheduler的start() 方法做了一下几件事
 上面代码做了下面几个操作
 * 1、初始化checkpointWriter
 * 2、启动EventLoop
-* 3、根据是否有checkpoint，判断是从checkpoint启动，还是第一次启动，如果有，见步骤4，如果没有，见步骤5
-* 4、
+* 3、根据是否有checkpoint，判断是从checkpoint启动，还是第一次启动，如果有，见步骤4，如果没有，见步骤5、6
+* 4、具体过程参考checkpoint 恢复过程
 * 5、启动DStreamGraph
 * 6、启动RecurringTimer，根据启动的batch间隔，固定间隔调用JobGenerator 的generateJobs(time)方法，这个timer固定间隔生成Job的的源码如下
 ``` scala

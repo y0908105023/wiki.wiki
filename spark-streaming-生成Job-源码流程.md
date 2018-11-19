@@ -1,6 +1,7 @@
 ```
   本文基于spark 2.2.1
 ```
+#### StreamingContext 启动流程
 Spark Streaming 任务由用户显式的调用StreamingContext.start() 方法启动，源码如下：
 ``` scala
   private var state: StreamingContextState = INITIALIZED
@@ -55,6 +56,7 @@ state 默认INITIALIZED 状态，所以会直接进入INITIALIZED 的内部调�
 * 2、调整state 为ACTIVE 
 * 3、向StreamingListenerBus 发送StreamingListenerStreamingStarted 事件
 
+#### JobScheduler 启动流程
 我们比较关心的就是JobScheduler 的启动，下面看JobScheduler 的启动流程
 ``` scala
   def start(): Unit = synchronized {
@@ -97,9 +99,48 @@ state 默认INITIALIZED 状态，所以会直接进入INITIALIZED 的内部调�
   }
 ```
 JobScheduler的start() 方法做了一下几件事
-* 1、启动EventLoop
-* 2、启动StreamingListenerBus
-* 3、启动receiverTracker
-* 4、启动jobGenerator
-* 5、启动ExecutorAllocationManager
+* 1、启动EventLoop，用以接收和处理事件。调用者通过调用其post方法向事件队列注册事件
+* 2、启动StreamingListenerBus，监控组件类，用来通知继承StreamingListener的类相关的事件
+* 3、启动receiverTracker，receiverTracker负责管理Receiver，包括Receiver的启停，状态维护 等。
+* 4、启动Job 生成类jobGenerator
+* 5、启动Executor 分配管理器ExecutorAllocationManager
 
+#### JobGenerator 启动流程
+从上面的JobScheduler启动流程可以看出，JobGenerator 是启动生成Job的地方，下面看看JobGenerator 具体做了什么操作
+``` scala
+  def start(): Unit = synchronized {
+    if (eventLoop != null) return // generator has already been started
+
+    // Call checkpointWriter here to initialize it before eventLoop uses it to avoid a deadlock.
+    // See SPARK-10125
+    checkpointWriter
+
+    eventLoop = new EventLoop[JobGeneratorEvent]("JobGenerator") {
+      override protected def onReceive(event: JobGeneratorEvent): Unit = processEvent(event)
+
+      override protected def onError(e: Throwable): Unit = {
+        jobScheduler.reportError("Error in job generator", e)
+      }
+    }
+    eventLoop.start()
+
+    if (ssc.isCheckpointPresent) {
+      restart()
+    } else {
+      startFirstTime()
+    }
+  }
+  private def startFirstTime() {
+    val startTime = new Time(timer.getStartTime())
+    graph.start(startTime - graph.batchDuration)
+    timer.start(startTime.milliseconds)
+    logInfo("Started JobGenerator at " + startTime)
+  }
+```
+上面代码做了下面几个操作
+* 1、初始化checkpointWriter
+* 2、启动EventLoop
+* 3、根据是否有checkpoint，判断是从checkpoint启动，还是第一次启动，如果有，见步骤4，如果没有，见步骤5
+* 4、
+* 5、启动DStreamGraph
+* 6、启动RecurringTimer，根据启动的batch间隔，每固定间隔调用jobScheduler.generateJobs(time)方法

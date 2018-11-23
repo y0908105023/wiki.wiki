@@ -4,8 +4,11 @@
 #### 内存Channel 简介
 Event 存储在内存队列中，队列大小可以配置，对于需要更高吞吐量并准备在Agent 失败的情况下丢失数据的流来说，他是非常理想的。
 
-#### 性能测试(数据来源官方)
-| SInks Num|Batch Size:1200000 with Snappy| Batch Size:1400000 with Snappy| Batch Size: 1200000 with Snappy|
+#### 性能测试(数据来源网络)
+Memory Channel
+Event Size：500Bytes
+Sink： Hdfs
+| SInks Num|Batch Size:1200000 with Snappy| Batch Size:1400000 with Snappy| Batch Size: 1200000 with Sequence File|
 |-|-|-|-|
 |1 |34.3 k (17 MB/s) |33 k |33 k |
 |2 |71 k (17 MB/s) |75 k |69 k |
@@ -13,6 +16,15 @@ Event 存储在内存队列中，队列大小可以配置，对于需要更高�
 |8 |271 k (17 MB/s) |273 k |251 k |
 |12 |382 k (17 MB/s) |380 k |370 k |
 |16 |478 k (17 MB/s) |538 k |486 k |
+
+Memory Channel
+Event Size：500Bytes
+Sink： Hbase
+Sink num： 1
+|Event Size|Batch Size：1|Batch Size：100|Batch Size：1000|Batch Size：10000|
+|-|-|-|-|-|
+|500||11MB/S||11MB/S|
+|1000|0.5MB/S|14MB/S|22MB/S|27MB/S|
 
 
 

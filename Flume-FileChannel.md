@@ -55,5 +55,14 @@ openapi.sinks.openapi_k1.kafka.producer.compression.type = snappy
 * 如果是配置在source 端，代表一次发送给channel 的数据量大小
 * 如果是配置在sink 端，以hdfs sink为例，代表调用hdfs的flush前，发送给hdfs的event条数
 
+###### capacity vs batchSize vs transactionCapacity 
+* capacity 一般需要调大，这样就能容纳足够多发送过来的event
+* 正确的设置 batchSize <= transactionCapacity < capacity.
+* transactionCapacity  一般情况下要等于客户端设置的batchSize 大小
 
+#### FileChannel 压力测试(数据来源网络)
+![压力测试](https://github.com/y0908105023/wiki/blob/master/jpg/flume_batch.png)
 
+自测结果：
+
+![](https://github.com/y0908105023/wiki/blob/master/jpg/flume_pic.png)

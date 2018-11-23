@@ -23,7 +23,7 @@ Sink： Hbase
 Sink num： 1
 |Event Size|Batch Size：1|Batch Size：100|Batch Size：1000|Batch Size：10000|
 |-|-|-|-|-|
-|500||11MB/S||11MB/S|
+|500| |11MB/S| |11MB/S|
 |1000|0.5MB/S|14MB/S|22MB/S|27MB/S|
 
 

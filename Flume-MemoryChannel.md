@@ -13,11 +13,11 @@ Sink： Hdfs
 | SInks Num|Batch Size:1200000 with Snappy| Batch Size:1400000 with Snappy| Batch Size: 1200000 with Sequence File|
 |-|-|-|-|
 |1 |34.3 k (17 MB/s) |33 k |33 k |
-|2 |71 k (17 MB/s) |75 k |69 k |
-|4 |141 k (17 MB/s) |145 k |141 k |
-|8 |271 k (17 MB/s) |273 k |251 k |
-|12 |382 k (17 MB/s) |380 k |370 k |
-|16 |478 k (17 MB/s) |538 k |486 k |
+|2 |71 k |75 k |69 k |
+|4 |141 k |145 k |141 k |
+|8 |271 k |273 k |251 k |
+|12 |382 k |380 k |370 k |
+|16 |478 k |538 k |486 k |
 
 ###### Hbase sink
 Memory Channel

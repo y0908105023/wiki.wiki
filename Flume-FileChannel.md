@@ -53,6 +53,7 @@ openapi.sinks.openapi_k1.kafka.producer.compression.type = snappy
 * 4、sink 增加batchSize
 ###### batchSize
 * 如果是配置在source 端，代表一次发送给channel 的数据量大小
-* 如果是配置在sink 端，
+* 如果是配置在sink 端，以hdfs sink为例，代表调用hdfs的flush前，发送给hdfs的event条数
+
 
 

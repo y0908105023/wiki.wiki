@@ -144,4 +144,4 @@ mvn clean install -DskipTests -Dfast -Dhadoop.version=2.7.3 -Dscala-2.11
 [INFO] Final Memory: 309M/1339M
 [INFO] ------------------------------------------------------------------------
 ```
-
+第一次编译需要下载很多依赖，会非常慢。

@@ -2,7 +2,10 @@
    文章基于Flink 1.6
 ```
 #### 下载源码
-
+``` bash
+git clone https://github.com/apache/flink
+git checkout release-1.6.0
+```
 
 #### 编译
 ``` shell

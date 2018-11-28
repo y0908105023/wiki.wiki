@@ -14,7 +14,8 @@ cd flink-1.6.2
 ```
 ./bin/start-cluster.bat
 ```
-启动成功后可以在http://localhost:8081/#/overview 看到如下页面
+启动成功后可以在http://localhost:8081/#/overview 看到如下页面:
+
 ![](https://github.com/y0908105023/wiki/blob/master/jpg/flink-cluster.png)
 
 #### wordcount 例子

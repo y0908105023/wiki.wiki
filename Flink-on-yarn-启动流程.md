@@ -1,3 +1,3 @@
 ```
-     Flink on yarn 1.6.0
+Flink on yarn 1.6.0
 ```

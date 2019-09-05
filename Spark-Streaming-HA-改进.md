@@ -1,6 +1,7 @@
 ```
    本文基于Spark 2.2.1 
 ```
+[TOC]
 #### HA 策略
 Spark Streaming的HA策略分为以下两部分
 * Driver 端的HA

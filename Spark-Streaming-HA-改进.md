@@ -28,6 +28,11 @@ Checkpoint 介绍：[Spark Streaming Checkpoint流程](https://github.com/y09081
 4. 通过Checkpoint恢复StreamingContext对象
 5. 通过Checkpoint恢复JobGenerator，生成丢失的批次
 
+缺点：
+* 不能更新代码，更新代码则必须删除历史的checkpoint，否则不能启动成功，或者是启动的是历史
+* checkpoint 写入文件为异步操作，可能会落后batch (在DirectKafkaInputStream 下一般不会发生)
+* 并发任务情况下，可能发生时间错乱的问题
+** 假如上一个批次的checkpoint未完成，下一个批次的checkpoint已经完成，恢复会跳过上一个未完成的批次，造成数据丢失
+* 如果上一个批次正常结束，重新启动会多算一个批次的数据 – 只针对DirectKafkaInputDStream
+* 从Checkpoint恢复的所有批次，ui页面显示records都为0
 
-优点：
-* 

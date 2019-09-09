@@ -12,3 +12,10 @@
 * 增加监控
 flume自带的有jmx、ganglia、http监控，可以通过监控程序，获取flume运行状态
         
+#### 三个size之间的关系
+* pacity 一般需要调大，这样就能容纳足够多发送过来的event，并且设置sink消费的速度，要大于生产的速度
+* batchSize <= transactionCapacity < capacity. 一般情况下，transactionCapacity=n * sink batchSize
+* transactionCapacity  一般情况下要等于客户端设置的batchSize 大小
+* 一个source 可以指定多个channel，一个channel可以指定多个sink（这个功能在flume 1.3.0 之后才支持 https://issues.apache.org/jira/browse/FLUME-1479）但是一个sink只能指定一个channel
+
+* 

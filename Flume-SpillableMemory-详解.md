@@ -7,7 +7,7 @@ Event数据存储在内存中和磁盘上，当内存队列满了，会持久化
 
 #### 配置常见误解
 * 不支持自动启动，必须加入no-reload-conf false
-* 数据是否开始写磁盘是由两个参数决定的
+* 数据是否开始写磁盘是由两个参数决定的,一定要考虑到byteCapacity
     * memoryCapacity  有配置决定，例子 `agent.channels.channel1.memoryCapacity = 6000000`
     * byteCapacity 由下面公式决定 (最大内存*0.8) * (1 - header内存占比) / 平均每条消息大小
 ``` java

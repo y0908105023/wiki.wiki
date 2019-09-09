@@ -9,11 +9,13 @@ Event数据存储在内存中和磁盘上，当内存队列满了，会持久化
 * 不支持自动启动，必须加入no-reload-conf false
 * 数据是否开始写磁盘是由两个参数决定的
     * memoryCapacity  有配置决定，例子 `agent.channels.channel1.memoryCapacity = 6000000`
-    * byteCapacity 有下面公式决定
+    * byteCapacity 由下面公式决定 (最大内存*0.8) * (1 - header内存占比) / 平均每条消息大小
 ``` java
+// 运行最大内存的80%
 private static final Long defaultByteCapacity
     = (long) (Runtime.getRuntime().maxMemory() * .80);
 
+// （最大内存*0.8） * （1 - header内存占比）/ 平均每条消息大小
 byteCapacity = (int) ((context.getLong(BYTE_CAPACITY, defaultByteCapacity) *
                       (1 - byteCapacityBufferPercentage * .01)) / avgEventSize);
 ```
